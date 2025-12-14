@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Randomized Realistic Needle Tatting Doily Generator</title>
+    <style>
+        /* --- CSS Styling --- */
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+
+        h1,
+        h2 {
+            color: #333;
+        }
+
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 800px;
+            width: 100%;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            justify-content: center;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        #controls label {
+            font-weight: bold;
+            color: #555;
+            flex-basis: 45%;
+            text-align: right;
+        }
+
+        #controls input[type="number"] {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 50px;
+            text-align: center;
+            flex-basis: 15%;
+        }
+
+        .control-group {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            gap: 15px;
+        }
+
+        #randomizeButton,
+        #generateButton {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s;
+            flex-grow: 1;
+        }
+
+        #randomizeButton {
+            background-color: #28a745;
+        }
+
+        #randomizeButton:hover {
+            background-color: #1e7e34;
+        }
+
+        #generateButton:hover {
+            background-color: #0056b3;
+        }
+
+        #svg-preview {
+            border: 1px dashed #ccc;
+            background-color: #fafafa;
+            margin-top: 10px;
+            display: block;
+        }
+
+        #instructions {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            color: #343a40;
+            font-size: 1em;
+            line-height: 1.6;
+            margin-top: 10px;
+            min-height: 100px;
+        }
+
+        .note {
+            color: #d9534f;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app-container">
+
+        <div id="controls">
+            <label for="numRings">Number of Outer Motifs (4-12, even):</label>
+            <input type="number" id="numRings" value="8" min="4" max="12" step="2">
+
+            <label for="centerRingKnots">Knots Betw. Center Joins (4-8):</label>
+            <input type="number" id="centerRingKnots" value="6" min="4" max="8">
+
+            <label for="outerRingKnots">Outer Ring Knots (Half, 3-6):</label>
+            <input type="number" id="outerRingKnots" value="4" min="3" max="6">
+
+            <label for="ringPicots">Outer Ring Picot Count (1-3):</label>
+            <input type="number" id="ringPicots" value="2" min="1" max="3">
+
+            <label for="chainKnots1">Chain Knots Segment 1 (5-10):</label>
+            <input type="number" id="chainKnots1" value="6" min="5" max="10">
+
+            <label for="chainKnots2">Chain Knots Segment 2 (5-10):</label>
+            <input type="number" id="chainKnots2" value="8" min="5" max="10">
+
+            <div class="control-group">
+                <button id="randomizeButton">Randomize Inputs</button>
+                <button id="generateButton">Generate Tattable Pattern</button>
+            </div>
+        </div>
+
+        <h2>SVG Preview (Conceptual Layout)</h2>
+        <svg id="svg-preview" width="400" height="400" viewBox="0 0 400 400"></svg>
+
+
+        <h2>Detailed Tatting Instructions</h2>
+        <pre id="instructions">Click 'Generate Tattable Pattern' or 'Randomize Inputs' to begin.</pre>
+    </div>
+
+    <script>
+        // --- JavaScript Logic ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const numRingsInput = document.getElementById('numRings');
+            const centerRingKnotsInput = document.getElementById('centerRingKnots');
+            const outerRingKnotsInput = document.getElementById('outerRingKnots');
+            const ringPicotsInput = document.getElementById('ringPicots');
+            const chainKnots1Input = document.getElementById('chainKnots1');
+            const chainKnots2Input = document.getElementById('chainKnots2');
+
+            const generateButton = document.getElementById('generateButton');
+            const randomizeButton = document.getElementById('randomizeButton');
+            const svgPreview = document.getElementById('svg-preview');
+            const instructionsDiv = document.getElementById('instructions');
+
+            const SVG_SIZE = 400;
+            const CENTER_X = SVG_SIZE / 2;
+            const CENTER_Y = SVG_SIZE / 2;
+
+            // Define realistic tatting color palettes
+            const COLOR_PALETTES = [
+                { center: '#D62828', motif: '#0077B6', chain: '#FB8500', join: '#5cb85c' }, // Red/Blue/Orange
+                { center: '#6A0572', motif: '#28a745', chain: '#f0ad4e', join: '#17a2b8' }, // Purple/Green/Yellow
+                { center: '#495057', motif: '#6c757d', chain: '#343a40', join: '#ced4da' }, // Greyscale
+                { center: '#E8175D', motif: '#70C1B3', chain: '#F3FFC6', join: '#247BA0' }  // Teal/Pink/Light Yellow
+            ];
+
+
+            generateButton.addEventListener('click', generateDoily);
+            randomizeButton.addEventListener('click', randomizeAndGenerate);
+
+            function getRandomInt(min, max, step = 1) {
+                // Returns a random number between min and max, respecting the step.
+                const range = (max - min) / step;
+                return Math.floor(Math.random() * (range + 1)) * step + min;
+            }
+
+            function randomizeAndGenerate() {
+                // Randomize inputs with tatting-friendly constraints
+                numRingsInput.value = getRandomInt(4, 12, 2);
+                centerRingKnotsInput.value = getRandomInt(4, 8);
+                outerRingKnotsInput.value = getRandomInt(3, 6);
+                ringPicotsInput.value = getRandomInt(1, 3);
+                chainKnots1Input.value = getRandomInt(5, 10);
+                chainKnots2Input.value = getRandomInt(5, 10);
+
+                generateDoily();
+            }
+
+            function generateDoily() {
+                // Read and validate inputs
+                const numOuterRings = Math.max(4, Math.min(12, parseInt(numRingsInput.value) || 8));
+                const centerKnotsPerSegment = Math.max(4, Math.min(8, parseInt(centerRingKnotsInput.value) || 6));
+                const outerRingKnotsHalf = Math.max(3, Math.min(6, parseInt(outerRingKnotsInput.value) || 4));
+                const ringPicots = Math.max(1, Math.min(3, parseInt(ringPicotsInput.value) || 2));
+                const chainKnots1 = Math.max(5, Math.min(10, parseInt(chainKnots1Input.value) || 6));
+                const chainKnots2 = Math.max(5, Math.min(10, parseInt(chainKnots2Input.value) || 8));
+
+                // Determine a random color palette
+                const palette = COLOR_PALETTES[getRandomInt(0, COLOR_PALETTES.length - 1)];
+
+                // Calculate structure variables
+                const totalCenterKnots = centerKnotsPerSegment * numOuterRings;
+
+                // --- Update visual inputs ---
+                numRingsInput.value = numOuterRings;
+
+                // Clear and setup SVG
+                svgPreview.innerHTML = '';
+                svgPreview.setAttribute('width', SVG_SIZE);
+                svgPreview.setAttribute('height', SVG_SIZE);
+                svgPreview.setAttribute('viewBox', `0 0 ${SVG_SIZE} ${SVG_SIZE}`);
+
+                let tattingInstructions = [];
+
+                tattingInstructions.push(`*** Pattern Configuration ***`);
+                tattingInstructions.push(`Total Motifs: ${numOuterRings}`);
+                tattingInstructions.push(`Center Ring Joins: ${numOuterRings} joins (one per motif)`);
+                tattingInstructions.push(`Outer Ring Picots: ${ringPicots} P on the non-joining side.`);
+                tattingInstructions.push(`Thread: Size 10 Crochet Thread`);
+                tattingInstructions.push(`Needle: Medium`);
+                tattingInstructions.push(`---------------------------------`);
+
+                // --- 1. Center Ring (R1) Instruction and Drawing ---
+                const centerRingRadius = 40;
+                drawCircle(CENTER_X, CENTER_Y, centerRingRadius, palette.center, svgPreview, 4);
+
+                const R1_SEGMENT = `${centerKnotsPerSegment} P ${centerKnotsPerSegment}`;
+
+                tattingInstructions.push(`ROUND 1: CENTER RING (R1)`);
+                tattingInstructions.push(`R1 Pattern: [${R1_SEGMENT}] Repeat ${numOuterRings} times.`);
+                tattingInstructions.push(`Close Ring. Total Knots: ${totalCenterKnots}. You have ${numOuterRings} picots (P1) for joining the next layer.`);
+                tattingInstructions.push(`---------------------------------`);
+
+
+                // --- 2. Outer Rings (R2) and Chains (CH1) ---
+                const angleIncrement = (2 * Math.PI) / numOuterRings;
+                const radialOffset = centerRingRadius + 60;
+                const outerRingRadius = 25;
+
+                // Build Outer Ring Notation dynamically
+                let R2_PICOT_STRING = '';
+                for (let i = 0; i < ringPicots; i++) {
+                    R2_PICOT_STRING += ` P ${outerRingKnotsHalf}`;
+                }
+
+                const R2_PATTERN_INSTRUCTION = `${outerRingKnotsHalf} J ${outerRingKnotsHalf}` + R2_PICOT_STRING;
+                const CH_PATTERN_INSTRUCTION = `${chainKnots1} P ${chainKnots2}`;
+
+                tattingInstructions.push(`ROUND 2: OUTER MOTIFS`);
+                tattingInstructions.push(`Instructions: Work one Ring (R) and one Chain (CH) continuously. Repeat.`);
+                tattingInstructions.push(`---------------------------------`);
+
+                for (let i = 0; i < numOuterRings; i++) {
+                    const ringID = i + 1; // R1, R2, R3... (Outer rings)
+                    const chainID = i + 1;
+                    const nextRingID = (i + 1) % numOuterRings + 1;
+                    const angle = i * angleIncrement;
+                    const nextAngle = (i + 1) % numOuterRings * angleIncrement;
+
+                    const ringCenterX = CENTER_X + radialOffset * Math.cos(angle);
+                    const ringCenterY = CENTER_Y + radialOffset * Math.sin(angle);
+                    const nextRingCenterX = CENTER_X + radialOffset * Math.cos(nextAngle);
+                    const nextRingCenterY = CENTER_Y + radialOffset * Math.sin(nextAngle);
+
+                    // --- DRAW OUTER RING (R) ---
+                    drawCircle(ringCenterX, ringCenterY, outerRingRadius, palette.motif, svgPreview, 3);
+
+                    // Draw a dot at the joining point on R1
+                    const r1JoinX = CENTER_X + centerRingRadius * Math.cos(angle);
+                    const r1JoinY = CENTER_Y + centerRingRadius * Math.sin(angle);
+                    drawDot(r1JoinX, r1JoinY, 4, palette.join, svgPreview);
+
+                    // Instruction Block for Ring
+                    tattingInstructions.push(`MOTIF ${ringID}:`);
+                    tattingInstructions.push(`R${ringID}: ${outerRingKnotsHalf} knots, J (Join) to R1's P${ringID}, ${outerRingKnotsHalf} knots${R2_PICOT_STRING}. Close Ring.`);
+
+                    // --- DRAW CHAIN (CH) ---
+                    const chainStartX = ringCenterX + outerRingRadius * Math.cos(angle + (Math.PI / 4));
+                    const chainStartY = ringCenterY + outerRingRadius * Math.sin(angle + (Math.PI / 4));
+                    const chainEndX = nextRingCenterX + outerRingRadius * Math.cos(nextAngle - (Math.PI / 4));
+                    const chainEndY = nextRingCenterY + outerRingRadius * Math.sin(nextAngle - (Math.PI / 4));
+
+                    drawLine(chainStartX, chainStartY, chainEndX, chainEndY, palette.chain, svgPreview, 3);
+
+                    // Draw dots to represent join points (picots on the rings)
+                    drawDot(chainStartX, chainStartY, 3, '#000', svgPreview); // Join to current ring (R_i's last P)
+                    drawDot(chainEndX, chainEndY, 3, '#000', svgPreview); // Join to next ring (R_{i+1}'s P)
+
+                    // Instruction Block for Chain
+                    // The chain J to the next Ring's starting picot (P1)
+                    if (ringID < numOuterRings) {
+                        tattingInstructions.push(`CH${chainID}: ${CH_PATTERN_INSTRUCTION}, J (Join) to R${nextRingID}'s first P.`);
+                    } else {
+                        // Last chain joins back to the first outer ring (R1)
+                        tattingInstructions.push(`CH${chainID}: ${CH_PATTERN_INSTRUCTION}, J (Join) to R1's first P.`);
+                    }
+                    tattingInstructions.push(`---`);
+                }
+
+                // Final instruction
+                tattingInstructions.push(`*** FINISHING ***`);
+                tattingInstructions.push(`Secure and hide all ends. Block the doily to shape.`);
+
+                instructionsDiv.textContent = tattingInstructions.join('\n');
+            }
+
+            // --- Helper Functions for SVG Drawing ---
+
+            function drawCircle(cx, cy, r, color, parentSVG, width = 2) {
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', cx);
+                circle.setAttribute('cy', cy);
+                circle.setAttribute('r', r);
+                circle.setAttribute('fill', 'none');
+                circle.setAttribute('stroke', color);
+                circle.setAttribute('stroke-width', width);
+                parentSVG.appendChild(circle);
+            }
+
+            function drawLine(x1, y1, x2, y2, color, parentSVG, width = 3) {
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', x1);
+                line.setAttribute('y1', y1);
+                line.setAttribute('x2', x2);
+                line.setAttribute('y2', y2);
+                line.setAttribute('stroke', color);
+                line.setAttribute('stroke-width', width);
+                line.setAttribute('stroke-linecap', 'round');
+                parentSVG.appendChild(line);
+            }
+
+            function drawDot(cx, cy, r, color, parentSVG) {
+                const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', cx);
+                dot.setAttribute('cy', cy);
+                dot.setAttribute('r', r);
+                dot.setAttribute('fill', color);
+                parentSVG.appendChild(dot);
+            }
+
+            // Initial generation on load
+            randomizeAndGenerate(); // Start with a random pattern
+        });
+    </script>
+</body>
+
+</html>
